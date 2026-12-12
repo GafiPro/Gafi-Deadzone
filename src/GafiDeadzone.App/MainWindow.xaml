@@ -86,12 +86,12 @@
                                 Background="#0D9488"
                                 Padding="13,8"
                                 Margin="0,0,12,0"
-                                ToolTip="Liga ou desliga o processamento aplicado à pré-visualização."
+                                ToolTip="Liga ou desliga a deadzone aplicada à pré-visualização e à saída virtual."
                                 Click="ProcessingToggleButton_Click"/>
                         <Border Background="#302719" BorderBrush="#5E492A" BorderThickness="1" CornerRadius="12" Padding="12,6">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="6" Height="6" Fill="#F2B66D" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="PREVIEW ONLY" Foreground="#F4C889" FontSize="10" FontWeight="Bold"/>
+                                <TextBlock x:Name="OutputBadgeText" Text="PREVIEW ONLY" Foreground="#F4C889" FontSize="10" FontWeight="Bold"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -123,8 +123,8 @@
                                 <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0">
                                     <StackPanel>
                                         <TextBlock Text="COMANDO VIRTUAL" Style="{StaticResource MutedText}"/>
-                                        <TextBlock Text="Não configurado" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,4"/>
-                                        <TextBlock Text="Saída para jogos desativada" Style="{StaticResource MutedText}"/>
+                                        <TextBlock x:Name="DashboardVirtualStatusText" Text="Desligado" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,4"/>
+                                        <TextBlock Text="Xbox 360 · XInput via VIIPER" Style="{StaticResource MutedText}"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -134,7 +134,7 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="Input monitor" Style="{StaticResource SectionTitle}"/>
-                                        <TextBlock Text="A leitura e a transformação são apresentadas aqui. Esta versão ainda não envia um comando virtual aos jogos." Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,7,18,0"/>
+                                        <TextBlock Text="A leitura e a transformação são apresentadas aqui e, com a saída virtual ativa, enviadas também para um comando Xbox 360 (XInput)." Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,7,18,0"/>
                                         <TextBlock x:Name="LastInputText" Text="À espera de input…" Foreground="#C5CDE0" FontFamily="Consolas" FontSize="11" Margin="0,13,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
@@ -158,7 +158,7 @@
                                                    FontSize="11"
                                                    FontWeight="Bold"
                                                    Margin="0,7,0,0"/>
-                                        <TextBlock Text="O interruptor no topo liga/desliga o processamento e atualiza os pontos em tempo real. Nesta versão, o efeito é apenas visual; não altera os inputs recebidos pelos jogos."
+                                        <TextBlock Text="O interruptor no topo liga/desliga o processamento aplicado à pré-visualização e à saída virtual."
                                                    Foreground="{StaticResource TextSecondary}"
                                                    FontSize="11"
                                                    TextWrapping="Wrap"
@@ -230,15 +230,28 @@
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                                 <StackPanel>
+                                    <TextBlock Text="Saída virtual para jogos" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock x:Name="VirtualControllerStatusText" Text="Desligada · requer VIIPER e usbip-win2" FontSize="14" Margin="0,10,0,5"/>
+                                    <TextBlock Text="Cria um comando Xbox 360/XInput local e envia-lhe os inputs USB processados. O DualSense físico nunca é ocultado." Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <WrapPanel>
+                                        <Button x:Name="StartVirtualButton" Content="Ativar comando virtual" Style="{StaticResource PrimaryButton}" Click="StartVirtualButton_Click" Margin="0,0,8,8"/>
+                                        <Button x:Name="StopVirtualButton" Content="Desativar saída" Style="{StaticResource SecondaryButton}" Click="StopVirtualButton_Click" IsEnabled="False" Margin="0,0,8,8"/>
+                                        <Button Content="Localizar VIIPER" Style="{StaticResource SecondaryButton}" Click="LocateViiper_Click" Margin="0,0,8,8"/>
+                                        <Button Content="Guia de instalação" Style="{StaticResource SecondaryButton}" Click="OpenViiperDocs_Click" Margin="0,0,8,8"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
                                     <TextBlock Text="Compatibilidade atual" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="USB: leitura do relatório padrão de 64 bytes. Validação física pendente. Bluetooth: ainda não suportado." Foreground="{StaticResource TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="USB: leitura do relatório padrão de 64 bytes e encaminhamento para o dispositivo virtual XInput. A validação física continua pendente." Foreground="{StaticResource TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap"/>
                                     <TextBlock Text="O parser utiliza o relatório USB 0x01 de 64 bytes. Os dados recebidos são tratados localmente." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                                 <StackPanel>
                                     <TextBlock Text="Segurança do dispositivo" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="O Gafi Deadzone não instala drivers, não altera as definições do Windows e não oculta o DualSense. Não atives o HidHide nesta fase: sem saída virtual validada, isso pode deixar os jogos sem comando." Foreground="#D7C39E" Margin="0,9,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="O Gafi Deadzone não instala drivers nem oculta o DualSense físico. O VIIPER e o usbip-win2 são requisitos separados e têm de ser instalados manualmente. Não atives o HidHide: o comando físico deve continuar visível." Foreground="#D7C39E" Margin="0,9,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
