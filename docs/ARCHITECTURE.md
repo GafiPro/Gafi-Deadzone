@@ -2,7 +2,7 @@
 
 ## Current data path
 
-`DualSense USB HID -> HidSharp reader -> 64-byte USB report parser -> GamepadState -> StickProcessor -> WPF preview`
+`DualSense USB HID -> HidSharp reader -> 64-byte USB report parser -> GamepadState -> optional StickProcessor -> WPF live preview`
 
 The current application is an **input-reading and preview milestone**. It does not create a virtual gamepad, inject into games, or change physical-device visibility.
 
@@ -13,6 +13,14 @@ The current application is an **input-reading and preview milestone**. It does n
 - `GafiDeadzone.Core.Tests` contains automated tests for algorithms, report parsing, and profile persistence.
 
 The UI and HID reader are separated from the pure processing functions. The current WPF window still contains some presentation and application orchestration code-behind; a complete MVVM extraction is a future refactoring task, not a completed feature.
+
+## First-launch installation
+
+The published Windows build is a self-contained single-file executable. At startup, the application detects that it is running as a bundled executable, copies itself to %LocalAppData%\Programs\GafiDeadzone, creates or refreshes a per-user Desktop shortcut, and relaunches from the stable installation path. The operation does not request elevation and does not install a driver or change system-wide controller settings. Development runs launched through the .NET host skip the copy step.
+
+## Preview processing switch
+
+The header ON/OFF switch is a global application setting for the local preview. ON applies each stick's profile settings before drawing the processed marker. OFF draws the raw marker in both positions, making the bypass immediately visible. Per-stick enable flags remain part of the profile. This switch does not modify the physical HID reports or route input to games.
 
 ## DualSense USB report
 

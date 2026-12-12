@@ -24,6 +24,9 @@ public partial class MainWindow : Window
     private bool _updatingControls;
     private bool _allowClose;
     private long _lastUiUpdate;
+    private readonly object _stateSync = new();
+    private GamepadState _latestState = GamepadState.Neutral;
+    private volatile bool _processingEnabled = true;
 
     private DeadzoneProfile CurrentProfile
     {
@@ -53,6 +56,7 @@ public partial class MainWindow : Window
         LogsListBox.ItemsSource = _logs;
 
         UpdateSettingsControls();
+        UpdateProcessingToggleVisuals();
         _hidService.StatusChanged += HidService_StatusChanged;
         _hidService.StateChanged += HidService_StateChanged;
 
@@ -258,17 +262,41 @@ public partial class MainWindow : Window
 
     private void HidService_StateChanged(GamepadState state)
     {
+        lock (_stateSync)
+        {
+            _latestState = state;
+        }
+
+        RenderStickState(state);
+    }
+
+    private void RenderLatestStickState()
+    {
+        GamepadState state;
+        lock (_stateSync)
+        {
+            state = _latestState;
+        }
+
+        RenderStickState(state, bypassThrottle: true);
+    }
+
+    private void RenderStickState(GamepadState state, bool bypassThrottle = false)
+    {
         var profile = CurrentProfile;
-        var left = StickProcessor.Process(state.LeftStick, profile.LeftStick);
-        var right = StickProcessor.Process(state.RightStick, profile.RightStick);
+        var left = _processingEnabled
+            ? StickProcessor.Process(state.LeftStick, profile.LeftStick)
+            : state.LeftStick;
+        var right = _processingEnabled
+            ? StickProcessor.Process(state.RightStick, profile.RightStick)
+            : state.RightStick;
 
         var isNeutral = state == GamepadState.Neutral;
         var now = Stopwatch.GetTimestamp();
 
         // The dashboard is intentionally throttled independently of the HID reader.
-        // Neutral states bypass the throttle so stale stick positions disappear
-        // immediately after a stop or physical disconnect.
-        if (!isNeutral && now - _lastUiUpdate < Stopwatch.Frequency / 30)
+        // Neutral states and explicit UI changes bypass the throttle.
+        if (!bypassThrottle && !isNeutral && now - _lastUiUpdate < Stopwatch.Frequency / 30)
         {
             return;
         }
@@ -283,6 +311,39 @@ public partial class MainWindow : Window
             RightStickValuesText.Text = $"X {state.RightStick.X:+0.000;-0.000;0.000}  Y {state.RightStick.Y:+0.000;-0.000;0.000}  →  {right.X:+0.000;-0.000;0.000}, {right.Y:+0.000;-0.000;0.000}";
             LastInputText.Text = $"SEQ {state.SequenceNumber:X2}  ·  L2 {state.LeftTrigger:P0}  R2 {state.RightTrigger:P0}  ·  {state.Buttons}  ·  D-pad: {state.DPad}";
         }), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private void ProcessingToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        _processingEnabled = !_processingEnabled;
+        UpdateProcessingToggleVisuals();
+        RenderLatestStickState();
+        AddLog(_processingEnabled
+            ? "Processamento ativado na pré-visualização."
+            : "Processamento desativado; a pré-visualização mostra o input original.");
+        FooterStatusText.Text = _processingEnabled
+            ? "Deadzone ativa no preview · Sem saída virtual"
+            : "Deadzone desligada no preview · Sem saída virtual";
+    }
+
+    private void UpdateProcessingToggleVisuals()
+    {
+        if (ProcessingToggleButton is null || ProcessingStatusText is null)
+        {
+            return;
+        }
+
+        ProcessingToggleButton.Content = _processingEnabled ? "Deadzone ON" : "Deadzone OFF";
+        ProcessingToggleButton.Background = new SolidColorBrush(_processingEnabled
+            ? Color.FromRgb(13, 148, 136)
+            : Color.FromRgb(55, 65, 81));
+
+        ProcessingStatusText.Text = _processingEnabled
+            ? "ATIVA NO PREVIEW"
+            : "DESATIVADA · INPUT ORIGINAL";
+        ProcessingStatusText.Foreground = new SolidColorBrush(_processingEnabled
+            ? Color.FromRgb(110, 231, 183)
+            : Color.FromRgb(156, 163, 175));
     }
 
     private void DrawStick(Canvas canvas, StickVector original, StickVector processed, StickSettings settings)
@@ -448,8 +509,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        DrawStick(LeftStickCanvas, StickVector.Zero, StickVector.Zero, CurrentProfile.LeftStick);
-        DrawStick(RightStickCanvas, StickVector.Zero, StickVector.Zero, CurrentProfile.RightStick);
+        RenderLatestStickState();
     }
 
     private void SaveProfile_Click(object sender, RoutedEventArgs e)

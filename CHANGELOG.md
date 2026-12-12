@@ -1,3 +1,12 @@
+## 0.3.0-preview — 2026-12-12
+
+- Added the dedicated Gafi Deadzone app logo to the window, executable and taskbar identity.
+- Added first-launch per-user installation to %LocalAppData%\\Programs\\GafiDeadzone.
+- Added automatic Desktop shortcut creation and relaunch from the installed location.
+- Added a global Deadzone ON/OFF control that updates the two live stick previews immediately.
+- Preserved the raw input position when settings or the global preview switch change.
+- Kept the build explicitly preview-only: virtual gamepad output and game-level validation are not yet available.
+
 # Changelog
 
 ## 0.2.0-preview — quality audit

@@ -2,7 +2,7 @@
 
 A lightweight Windows desktop application for reading a Sony DualSense controller over USB, processing analog-stick input, and previewing circular and square deadzone behaviour.
 
-> **Status: 0.2.0-preview — input preview only.** The application does not currently publish a virtual gamepad to games. Do not use device hiding tools such as HidHide with this build.
+> **Status: 0.3.0-preview — input preview only.** The application does not currently publish a virtual gamepad to games. Do not use device hiding tools such as HidHide with this build.
 
 ## Current features
 
@@ -11,7 +11,8 @@ A lightweight Windows desktop application for reading a Sony DualSense controlle
 - USB input report parsing for report ID `0x01` (64 bytes including the report ID).
 - Circular deadzone, per-axis square deadzone, and circle-to-square stick shaping.
 - Independent left/right stick settings.
-- Live original-versus-processed stick preview.
+- Live original-versus-processed stick preview with a global processing ON/OFF switch.
+- First-launch setup that installs the self-contained app under %LocalAppData%\Programs\GafiDeadzone and creates a Desktop shortcut.
 - Local profiles with versioned JSON storage, legacy import support, and import/export.
 - Local diagnostics and no controller-data telemetry.
 
@@ -22,7 +23,8 @@ A lightweight Windows desktop application for reading a Sony DualSense controlle
 | Stick processing core | Implemented; automated tests |
 | USB HID reader | Implemented; physical hardware validation still required |
 | Controller selection | Implemented |
-| WPF preview UI | Implemented |
+| WPF preview UI and global preview ON/OFF | Implemented |
+| First-launch per-user install and Desktop shortcut | Implemented |
 | Versioned local profiles | Implemented; automated tests |
 | Bluetooth input | Not implemented |
 | Virtual gamepad output | Not implemented |
@@ -61,10 +63,13 @@ dotnet run --project src/GafiDeadzone.App/GafiDeadzone.App.csproj
 3. Refresh the device list if the controller was connected after the application opened.
 4. Select the intended controller if more than one supported device is present.
 5. Start input reading from the Dashboard.
-6. Open **Deadzone** to configure both sticks and inspect the preview.
-7. Save a profile to keep the settings locally.
+6. Use the **Deadzone ON/OFF** button in the header to switch the local processed preview on or off.
+7. Open **Deadzone** to configure both sticks and inspect the live square boundary.
+8. Save a profile to keep the settings locally.
 
-The current Start action reads and previews controller state only. It does not replace the physical controller with a virtual one, so games continue to receive their normal physical-controller input.
+On the first launch of the published single-file build, Gafi Deadzone copies itself to %LocalAppData%\Programs\GafiDeadzone and creates Gafi Deadzone.lnk on the Desktop. Later launches use that shortcut. This setup is per-user and does not require administrator rights.
+
+The global ON/OFF button changes the processing used by the live preview. The current Start action still reads and previews controller state only; it does not replace the physical controller with a virtual one, so games continue to receive their normal physical-controller input.
 
 ## Deadzone modes
 

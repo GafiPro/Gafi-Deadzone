@@ -6,15 +6,17 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>GafiDeadzone.App</RootNamespace>
     <AssemblyName>GafiDeadzone</AssemblyName>
-    <Version>0.2.0-preview</Version>
-    <AssemblyVersion>0.2.0.0</AssemblyVersion>
-    <FileVersion>0.2.0.0</FileVersion>
-    <InformationalVersion>0.2.0-preview</InformationalVersion>
+    <Version>0.3.0-preview</Version>
+    <AssemblyVersion>0.3.0.0</AssemblyVersion>
+    <FileVersion>0.3.0.0</FileVersion>
+    <InformationalVersion>0.3.0-preview</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\GafiDeadzone.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets\GafiDeadzone.png" />
     <ProjectReference Include="..\GafiDeadzone.Core\GafiDeadzone.Core.csproj" />
     <PackageReference Include="HidSharp" Version="2.6.4" />
   </ItemGroup>
