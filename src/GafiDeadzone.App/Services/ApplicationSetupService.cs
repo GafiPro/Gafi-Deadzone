@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -24,7 +25,8 @@ internal static class ApplicationSetupService
     public static ApplicationSetupResult Prepare()
     {
         var runningPath = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(runningPath) || !File.Exists(runningPath))
+        ArgumentException.ThrowIfNullOrWhiteSpace(runningPath);
+        if (!File.Exists(runningPath))
         {
             throw new InvalidOperationException("Não foi possível determinar o executável em execução.");
         }
