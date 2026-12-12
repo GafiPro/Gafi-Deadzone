@@ -45,10 +45,7 @@ public partial class MainWindow : Window
 
     public ObservableCollection<string> Logs => _logs;
 
-    private void Window_Loaded(object sender, RoutedEventArgs e)
-    {
-        RefreshStickPreview();
-    }
+    private void Window_Loaded(object sender, RoutedEventArgs e) => RefreshStickPreview();
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
@@ -122,8 +119,7 @@ public partial class MainWindow : Window
     {
         canvas.Children.Clear();
 
-        const double size = 178;
-        const double center = size / 2;
+        const double center = 89;
         const double radius = 72;
 
         var outer = new Ellipse
@@ -224,6 +220,7 @@ public partial class MainWindow : Window
 
         LeftDeadzoneValueText.Text = $"{LeftDeadzoneSlider.Value:0}%";
         RightDeadzoneValueText.Text = $"{RightDeadzoneSlider.Value:0}%";
+        RefreshStickPreview();
     }
 
     private static DeadzoneMode ReadMode(ComboBox comboBox)
@@ -274,6 +271,7 @@ public partial class MainWindow : Window
 
     private void RefreshStickPreview()
     {
+        if (LeftStickCanvas is null || RightStickCanvas is null) return;
         DrawStick(LeftStickCanvas, StickVector.Zero, StickVector.Zero, _currentProfile.LeftStick);
         DrawStick(RightStickCanvas, StickVector.Zero, StickVector.Zero, _currentProfile.RightStick);
     }
@@ -375,7 +373,7 @@ public partial class MainWindow : Window
     {
         UpdateProfileFromControls();
         var safeFileName = string.Concat(_currentProfile.Name.Select(character =>
-            Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
+            System.IO.Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
 
         var dialog = new SaveFileDialog
         {
