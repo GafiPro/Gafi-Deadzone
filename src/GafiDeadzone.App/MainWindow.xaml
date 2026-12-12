@@ -40,16 +40,16 @@
                     <Button Style="{StaticResource NavButton}" Click="DashboardNav_Click" Background="#28264F" Foreground="#C5C0FF">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="◈" Width="27" FontSize="16"/><TextBlock Text="Dashboard"/></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="ControllerNav_Click">
+                    <Button x:Name="ControllerNavButton" Style="{StaticResource NavButton}" Click="ControllerNav_Click">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="◎" Width="27" FontSize="16"/><TextBlock Text="Controller"/></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="DeadzoneNav_Click">
+                    <Button x:Name="DeadzoneNavButton" Style="{StaticResource NavButton}" Click="DeadzoneNav_Click">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="▦" Width="27" FontSize="16"/><TextBlock Text="Deadzone"/></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="ProfilesNav_Click">
+                    <Button x:Name="ProfilesNavButton" Style="{StaticResource NavButton}" Click="ProfilesNav_Click">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="▤" Width="27" FontSize="16"/><TextBlock Text="Profiles"/></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="LogsNav_Click">
+                    <Button x:Name="LogsNavButton" Style="{StaticResource NavButton}" Click="LogsNav_Click">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="≡" Width="27" FontSize="16"/><TextBlock Text="Logs"/></StackPanel>
                     </Button>
                 </StackPanel>
@@ -166,6 +166,24 @@
                         <StackPanel>
                             <TextBlock Text="Controller" FontSize="23" FontWeight="SemiBold"/>
                             <TextBlock Text="Estado da ligação e informações HID do comando." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,20"/>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="Comandos encontrados" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <Button Content="Atualizar lista" Style="{StaticResource SecondaryButton}" Click="RefreshControllers_Click" HorizontalAlignment="Right" Padding="12,7"/>
+                                    </Grid>
+                                    <ComboBox x:Name="ControllerDeviceComboBox"
+                                              DisplayMemberPath="DisplayLabel"
+                                              SelectedValuePath="DevicePath"
+                                              SelectionChanged="ControllerDeviceComboBox_SelectionChanged"
+                                              Padding="9"
+                                              Margin="0,12,0,0"
+                                              Background="#202B3A"
+                                              Foreground="#F3F6FC"
+                                              BorderBrush="#344256"/>
+                                    <TextBlock Text="A seleção identifica o comando físico que será lido. Se existirem vários, escolhe explicitamente um deles." Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Dispositivo selecionado" Style="{StaticResource SectionTitle}"/>
@@ -176,7 +194,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                                 <StackPanel>
                                     <TextBlock Text="Compatibilidade atual" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="USB: leitura HID em desenvolvimento. Bluetooth: ainda não suportado." Foreground="{StaticResource TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="USB: leitura do relatório padrão de 64 bytes. Validação física pendente. Bluetooth: ainda não suportado." Foreground="{StaticResource TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap"/>
                                     <TextBlock Text="O parser utiliza o relatório USB 0x01 de 64 bytes. Os dados recebidos são tratados localmente." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
