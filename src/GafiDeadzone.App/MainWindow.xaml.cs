@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using IOPath = System.IO.Path;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -396,12 +397,12 @@ public partial class MainWindow : Window
 
         try
         {
-            _viiperExecutablePath = Path.GetFullPath(dialog.FileName);
-            var settingsDirectory = Path.Combine(
+            _viiperExecutablePath = IOPath.GetFullPath(dialog.FileName);
+            var settingsDirectory = IOPath.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "GafiDeadzone");
             Directory.CreateDirectory(settingsDirectory);
-            File.WriteAllText(Path.Combine(settingsDirectory, "viiper-path.txt"), _viiperExecutablePath);
+            File.WriteAllText(IOPath.Combine(settingsDirectory, "viiper-path.txt"), _viiperExecutablePath);
             VirtualControllerStatusText.Text = "VIIPER localizado. Pronto para iniciar.";
             AddLog("Caminho do viiper.exe guardado localmente.");
         }
@@ -429,12 +430,12 @@ public partial class MainWindow : Window
 
     private static string? LoadViiperExecutablePath()
     {
-        var localInstallPath = Path.Combine(
+        var localInstallPath = IOPath.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "VIIPER",
             "viiper.exe");
 
-        var savedPathFile = Path.Combine(
+        var savedPathFile = IOPath.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "GafiDeadzone",
             "viiper-path.txt");
@@ -446,7 +447,7 @@ public partial class MainWindow : Window
                 var savedPath = File.ReadAllText(savedPathFile).Trim();
                 if (File.Exists(savedPath))
                 {
-                    return Path.GetFullPath(savedPath);
+                    return IOPath.GetFullPath(savedPath);
                 }
             }
         }
@@ -828,7 +829,7 @@ public partial class MainWindow : Window
     {
         UpdateProfileFromControls();
         var safeFileName = string.Concat(CurrentProfile.Name.Select(character =>
-            System.IO.Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
+            System.IO.IOPath.GetInvalidFileNameChars().Contains(character) ? '-' : character));
 
         var dialog = new SaveFileDialog
         {
