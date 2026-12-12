@@ -3,16 +3,16 @@ using GafiDeadzone.Core;
 namespace GafiDeadzone.App.Services;
 
 /// <summary>
-/// Output boundary for a future virtual-controller provider. A concrete provider
-/// must be installed and validated before the physical controller can be hidden.
+/// Lifecycle and state boundary for the local virtual XInput controller.
+/// Implementations must not hide the physical controller.
 /// </summary>
 public interface IVirtualGamepadBackend : IAsyncDisposable
 {
-    string DisplayName { get; }
-    bool IsAvailable { get; }
-    Task ConnectAsync(CancellationToken cancellationToken);
-    Task SendAsync(GamepadState state, StickVector processedLeft, StickVector processedRight, CancellationToken cancellationToken);
-    Task DisconnectAsync(CancellationToken cancellationToken);
+    event Action<string>? StatusChanged;
+    bool IsRunning { get; }
+    void UpdateState(XInputGamepadState state);
+    Task StartAsync(string? serverExecutablePath, CancellationToken cancellationToken = default);
+    Task StopAsync();
 }
 
 public sealed class VirtualGamepadNotConfiguredException : InvalidOperationException
