@@ -100,7 +100,7 @@ public sealed class DualSenseHidService
 
             if (devices.Length == 0)
             {
-                PublishState(GamepadState.Neutral);
+                PublishNeutralState();
                 PublishStatus("À espera de um DualSense por USB");
                 cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
                 continue;
@@ -137,7 +137,8 @@ public sealed class DualSenseHidService
 
             try
             {
-                PublishStatus($"Ligado: {GetDisplayName(selectedDevice)} · USB HID");
+                var deviceName = GetDisplayName(selectedDevice);
+                PublishStatus($"Ligado: {deviceName} · USB HID");
 
                 using var stream = selectedDevice.Open();
                 stream.ReadTimeout = ReadTimeoutMilliseconds;
@@ -171,7 +172,7 @@ public sealed class DualSenseHidService
 
                     if (DualSenseUsbReportParser.TryParse(buffer.AsSpan(0, bytesRead), out var state))
                     {
-                        PublishState(state with { DeviceName = GetDisplayName(selectedDevice) });
+                        PublishState(state with { DeviceName = deviceName });
                     }
                     else
                     {
@@ -221,7 +222,7 @@ public sealed class DualSenseHidService
                 return productName.Trim();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
             // Product strings are optional; VID/PID still identify a supported device.
         }
@@ -234,8 +235,30 @@ public sealed class DualSenseHidService
     private static bool IsDeviceException(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or InvalidOperationException;
 
+    private bool _lastPublishedStateWasNeutral = true;
+
+    private void PublishNeutralState()
+    {
+        if (_lastPublishedStateWasNeutral)
+        {
+            return;
+        }
+
+        _lastPublishedStateWasNeutral = true;
+        StateChanged?.Invoke(GamepadState.Neutral);
+    }
+
     private void PublishState(GamepadState state)
     {
+        _lastPublishedStateWasNeutral = IsNeutralInput(state);
         StateChanged?.Invoke(state);
     }
+
+    private static bool IsNeutralInput(GamepadState state) =>
+        state.LeftStick == StickVector.Zero &&
+        state.RightStick == StickVector.Zero &&
+        state.LeftTrigger <= 0f &&
+        state.RightTrigger <= 0f &&
+        state.Buttons == GamepadButtons.None &&
+        state.DPad == DPadDirection.Neutral;
 }
