@@ -11,12 +11,10 @@
     <FileVersion>0.3.0.0</FileVersion>
     <InformationalVersion>0.3.0-preview</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\GafiDeadzone.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\GafiDeadzone.png" />
     <ProjectReference Include="..\GafiDeadzone.Core\GafiDeadzone.Core.csproj" />
     <PackageReference Include="HidSharp" Version="2.6.4" />
   </ItemGroup>

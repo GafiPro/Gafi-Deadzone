@@ -1,6 +1,6 @@
 ## 0.3.0-preview — 2026-12-12
 
-- Added the dedicated Gafi Deadzone app logo to the window, executable and taskbar identity.
+- Added the dedicated Gafi Deadzone vector logo to the window and taskbar, and generated a matching Desktop shortcut icon at first launch.
 - Added first-launch per-user installation to %LocalAppData%\\Programs\\GafiDeadzone.
 - Added automatic Desktop shortcut creation and relaunch from the installed location.
 - Added a global Deadzone ON/OFF control that updates the two live stick previews immediately.
