@@ -5,50 +5,149 @@ using HidSharp;
 namespace GafiDeadzone.App.Services;
 
 /// <summary>
-/// Reads standard DualSense USB HID reports. This service does not hide the device,
-/// install drivers, or write output reports to the controller.
+/// Describes one supported DualSense HID collection. DevicePath is kept for
+/// selecting a specific collection but is not shown in the normal UI.
+/// </summary>
+public sealed record ControllerDeviceInfo(
+    string DevicePath,
+    int ProductId,
+    string DisplayName,
+    int InputReportLength)
+{
+    public string DisplayLabel => $"{DisplayName} · USB · PID {ProductId:X4}";
+
+    public override string ToString() => DisplayLabel;
+}
+
+/// <summary>
+/// Reads standard DualSense USB gamepad reports. It does not hide devices,
+/// install drivers, or write output reports to the physical controller.
 /// </summary>
 public sealed class DualSenseHidService
 {
-    private static readonly int[] SupportedProductIds = [0x0CE6, 0x0DF2];
+    private const int DiscoveryIntervalMilliseconds = 600;
+    private const int ReadTimeoutMilliseconds = 250;
+
+    private static readonly int[] SupportedProductIds =
+    [
+        DualSenseUsbReportParser.DualSenseProductId,
+        DualSenseUsbReportParser.DualSenseEdgeProductId
+    ];
+
+    private string? _selectedDevicePath;
 
     public event Action<GamepadState>? StateChanged;
     public event Action<string>? StatusChanged;
+
+    public string? SelectedDevicePath => Volatile.Read(ref _selectedDevicePath);
+
+    public void SelectDevice(string? devicePath)
+    {
+        Volatile.Write(ref _selectedDevicePath,
+            string.IsNullOrWhiteSpace(devicePath) ? null : devicePath);
+    }
+
+    /// <summary>
+    /// Enumerates only HID collections whose report size can carry the known
+    /// DualSense USB input report. Call this from the UI on explicit refresh.
+    /// </summary>
+    public IReadOnlyList<ControllerDeviceInfo> GetAvailableDevices()
+    {
+        return EnumerateSupportedDevices()
+            .Select(device => new ControllerDeviceInfo(
+                device.DevicePath,
+                device.ProductID,
+                GetDisplayName(device),
+                device.GetMaxInputReportLength()))
+            .GroupBy(device => device.DevicePath, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(device => device.DisplayLabel, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 
     public Task RunAsync(CancellationToken cancellationToken) =>
         Task.Run(() => ReadLoop(cancellationToken), cancellationToken);
 
     private void ReadLoop(CancellationToken cancellationToken)
     {
+        var lastStatus = string.Empty;
+
+        void PublishStatus(string status)
+        {
+            if (string.Equals(lastStatus, status, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            lastStatus = status;
+            StatusChanged?.Invoke(status);
+        }
+
         while (!cancellationToken.IsCancellationRequested)
         {
+            HidDevice[] devices;
+
             try
             {
-                var device = DeviceList.Local
-                    .GetHidDevices()
-                    .FirstOrDefault(candidate =>
-                        candidate.VendorID == DualSenseUsbReportParser.VendorId &&
-                        SupportedProductIds.Contains(candidate.ProductID) &&
-                        candidate.GetMaxInputReportLength() >= DualSenseUsbReportParser.UsbInputReportLength);
+                devices = EnumerateSupportedDevices().ToArray();
+            }
+            catch (Exception ex) when (IsDeviceException(ex))
+            {
+                PublishStatus($"Não foi possível enumerar os comandos: {ex.Message}");
+                cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
+                continue;
+            }
 
-                if (device is null)
+            if (devices.Length == 0)
+            {
+                PublishState(GamepadState.Neutral);
+                PublishStatus("À espera de um DualSense por USB");
+                cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
+                continue;
+            }
+
+            var selectedPath = SelectedDevicePath;
+
+            if (string.IsNullOrWhiteSpace(selectedPath))
+            {
+                if (devices.Length == 1)
                 {
-                    StatusChanged?.Invoke("À espera de um DualSense por USB");
-                    cancellationToken.WaitHandle.WaitOne(900);
+                    selectedPath = devices[0].DevicePath;
+                    SelectDevice(selectedPath);
+                }
+                else
+                {
+                    PublishState(GamepadState.Neutral);
+                    PublishStatus("Foram detetados vários comandos. Seleciona o que pretendes utilizar.");
+                    cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
                     continue;
                 }
+            }
 
-                StatusChanged?.Invoke("DualSense detetado — a ler USB HID");
+            var selectedDevice = devices.FirstOrDefault(device =>
+                string.Equals(device.DevicePath, selectedPath, StringComparison.OrdinalIgnoreCase));
 
-                using var stream = device.Open();
-                stream.ReadTimeout = 350;
-                var buffer = new byte[Math.Max(
-                    DualSenseUsbReportParser.UsbInputReportLength,
-                    device.GetMaxInputReportLength())];
+            if (selectedDevice is null)
+            {
+                PublishState(GamepadState.Neutral);
+                PublishStatus("O comando selecionado não está ligado. A tentar reconectar…");
+                cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
+                continue;
+            }
+
+            try
+            {
+                PublishStatus($"Ligado: {GetDisplayName(selectedDevice)} · USB HID");
+
+                using var stream = selectedDevice.Open();
+                stream.ReadTimeout = ReadTimeoutMilliseconds;
+
+                var buffer = new byte[DualSenseUsbReportParser.UsbInputReportLength];
 
                 while (!cancellationToken.IsCancellationRequested)
                 {
                     int bytesRead;
+
                     try
                     {
                         bytesRead = stream.Read(buffer, 0, buffer.Length);
@@ -58,11 +157,18 @@ public sealed class DualSenseHidService
                         continue;
                     }
 
-                    if (bytesRead <= 0) break;
+                    if (bytesRead <= 0)
+                    {
+                        break;
+                    }
 
                     if (DualSenseUsbReportParser.TryParse(buffer.AsSpan(0, bytesRead), out var state))
                     {
-                        StateChanged?.Invoke(state);
+                        PublishState(state with { DeviceName = GetDisplayName(selectedDevice) });
+                    }
+                    else
+                    {
+                        PublishStatus("Foi recebido um relatório HID com formato inesperado.");
                     }
                 }
             }
@@ -70,23 +176,60 @@ public sealed class DualSenseHidService
             {
                 break;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex) when (IsDeviceException(ex))
             {
-                StatusChanged?.Invoke($"Falha HID: {ex.Message}");
+                PublishStatus($"Falha na ligação HID: {ex.Message}");
             }
             catch (Exception ex)
             {
-                StatusChanged?.Invoke($"Erro ao ler comando: {ex.GetType().Name}: {ex.Message}");
+                PublishStatus($"Erro inesperado na leitura HID: {ex.GetType().Name}: {ex.Message}");
             }
+
+            PublishState(GamepadState.Neutral);
 
             if (!cancellationToken.IsCancellationRequested)
             {
-                StatusChanged?.Invoke("Comando desligado — a tentar reconectar");
-                cancellationToken.WaitHandle.WaitOne(700);
+                PublishStatus("Comando desligado — a tentar reconectar…");
+                cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
             }
         }
 
-        StateChanged?.Invoke(GamepadState.Neutral);
-        StatusChanged?.Invoke("Leitura parada");
+        PublishState(GamepadState.Neutral);
+        PublishStatus("Leitura parada.");
+    }
+
+    private static IEnumerable<HidDevice> EnumerateSupportedDevices() =>
+        DeviceList.Local.GetHidDevices().Where(device =>
+            device.VendorID == DualSenseUsbReportParser.VendorId &&
+            SupportedProductIds.Contains(device.ProductID) &&
+            device.GetMaxInputReportLength() == DualSenseUsbReportParser.UsbInputReportLength);
+
+    private static string GetDisplayName(HidDevice device)
+    {
+        try
+        {
+            var productName = device.GetProductName();
+            if (!string.IsNullOrWhiteSpace(productName))
+            {
+                return productName.Trim();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // Product strings are optional; VID/PID still identify a supported device.
+        }
+
+        return device.ProductID == DualSenseUsbReportParser.DualSenseEdgeProductId
+            ? "Sony DualSense Edge"
+            : "Sony DualSense";
+    }
+
+    private static bool IsDeviceException(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or InvalidOperationException or
+            ObjectDisposedException;
+
+    private void PublishState(GamepadState state)
+    {
+        StateChanged?.Invoke(state);
     }
 }
