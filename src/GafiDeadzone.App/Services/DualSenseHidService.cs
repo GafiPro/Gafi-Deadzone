@@ -146,6 +146,13 @@ public sealed class DualSenseHidService
 
                 while (!cancellationToken.IsCancellationRequested)
                 {
+                    if (!string.Equals(SelectedDevicePath, selectedPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // A user selected a different controller while the previous
+                        // HID stream was open. Close it and bind to the new selection.
+                        break;
+                    }
+
                     int bytesRead;
 
                     try
@@ -225,8 +232,7 @@ public sealed class DualSenseHidService
     }
 
     private static bool IsDeviceException(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or InvalidOperationException or
-            ObjectDisposedException;
+        exception is IOException or UnauthorizedAccessException or InvalidOperationException;
 
     private void PublishState(GamepadState state)
     {
