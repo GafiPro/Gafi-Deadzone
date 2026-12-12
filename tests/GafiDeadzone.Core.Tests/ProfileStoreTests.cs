@@ -122,6 +122,29 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public void Import_RecognizesSchemaEnvelopeKeysCaseInsensitively()
+    {
+        var path = Path.Combine(_directory, "uppercase-envelope.json");
+        File.WriteAllText(path, """
+        {
+          "SCHEMAVERSION": 1,
+          "PROFILE": {
+            "NAME": "Case Insensitive",
+            "LEFTSTICK": { "MODE": "square", "DEADZONE": 0.12 },
+            "RIGHTSTICK": { "MODE": "circular", "DEADZONE": 0.09 }
+          }
+        }
+        """);
+
+        var imported = new ProfileStore().Import(path);
+
+        Assert.Equal("Case Insensitive", imported.Name);
+        Assert.Equal(DeadzoneMode.Square, imported.LeftStick.Mode);
+        Assert.Equal(0.12f, imported.LeftStick.Deadzone);
+        Assert.Equal(DeadzoneMode.Circular, imported.RightStick.Mode);
+    }
+
+    [Fact]
     public void Import_RejectsUnsupportedSchemaVersion()
     {
         var path = Path.Combine(_directory, "future.json");
