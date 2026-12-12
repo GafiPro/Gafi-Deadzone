@@ -1,22 +1,29 @@
 namespace GafiDeadzone.Core;
 
-/// <summary>Parser for the standard 64-byte DualSense USB input report (ID 0x01).</summary>
+/// <summary>
+/// Parses the DualSense USB input report (report ID 0x01, 64 bytes including
+/// the report ID). Bluetooth uses a different report format and is not accepted.
+/// Field offsets and bit masks follow the Linux hid-playstation driver.
+/// </summary>
 public static class DualSenseUsbReportParser
 {
     public const int VendorId = 0x054C;
-    public const int ProductId = 0x0CE6;
+    public const int DualSenseProductId = 0x0CE6;
+    public const int DualSenseEdgeProductId = 0x0DF2;
     public const byte InputReportId = 0x01;
     public const int UsbInputReportLength = 64;
 
     public static bool TryParse(ReadOnlySpan<byte> report, out GamepadState state)
     {
         state = GamepadState.Neutral;
-        if (report.Length < UsbInputReportLength || report[0] != InputReportId)
+
+        if (report.Length != UsbInputReportLength || report[0] != InputReportId)
         {
             return false;
         }
 
-        // USB report offsets include the report ID at offset 0.
+        // Report[0] is the Report ID. Sticks and triggers occupy bytes 1-6;
+        // the sequence counter is byte 7; button bytes are 8-10.
         var buttons0 = report[8];
         var buttons1 = report[9];
         var buttons2 = report[10];
@@ -39,11 +46,10 @@ public static class DualSenseUsbReportParser
         if ((buttons2 & 0x01) != 0) buttons |= GamepadButtons.Ps;
         if ((buttons2 & 0x02) != 0) buttons |= GamepadButtons.Touchpad;
         if ((buttons2 & 0x04) != 0) buttons |= GamepadButtons.Mute;
-
-        var hat = (byte)(buttons0 & 0x0F);
-        var dpad = hat <= 7
-            ? (DPadDirection)(hat + 1)
-            : DPadDirection.Neutral;
+        if ((buttons2 & 0x10) != 0) buttons |= GamepadButtons.Fn1;
+        if ((buttons2 & 0x20) != 0) buttons |= GamepadButtons.Fn2;
+        if ((buttons2 & 0x40) != 0) buttons |= GamepadButtons.LeftPaddle;
+        if ((buttons2 & 0x80) != 0) buttons |= GamepadButtons.RightPaddle;
 
         state = new GamepadState
         {
@@ -51,12 +57,27 @@ public static class DualSenseUsbReportParser
             RightStick = new StickVector(NormalizeAxis(report[3]), NormalizeAxis(report[4], invert: true)),
             LeftTrigger = report[5] / 255f,
             RightTrigger = report[6] / 255f,
+            SequenceNumber = report[7],
             Buttons = buttons,
-            DPad = dpad
+            DPad = DecodeDPad((byte)(buttons0 & 0x0F))
         };
 
         return true;
     }
+
+    private static DPadDirection DecodeDPad(byte value) => value switch
+    {
+        0 => DPadDirection.Up,
+        1 => DPadDirection.UpRight,
+        2 => DPadDirection.Right,
+        3 => DPadDirection.DownRight,
+        4 => DPadDirection.Down,
+        5 => DPadDirection.DownLeft,
+        6 => DPadDirection.Left,
+        7 => DPadDirection.UpLeft,
+        8 => DPadDirection.Neutral,
+        _ => DPadDirection.Neutral
+    };
 
     private static float NormalizeAxis(byte value, bool invert = false)
     {
