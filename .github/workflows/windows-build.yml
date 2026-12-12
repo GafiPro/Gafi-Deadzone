@@ -1,0 +1,35 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore GafiDeadzone.sln
+      - name: Test
+        run: dotnet test GafiDeadzone.sln --configuration Release --no-restore
+      - name: Publish portable Windows x64 app
+        run: dotnet publish src/GafiDeadzone.App/GafiDeadzone.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true --output artifacts/GafiDeadzone-win-x64
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: GafiDeadzone-win-x64
+          path: artifacts/GafiDeadzone-win-x64/
+          if-no-files-found: error
+          retention-days: 30
