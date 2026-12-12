@@ -24,23 +24,33 @@ public sealed class ProfileStore
 
     public string FilePath { get; }
 
+    /// <summary>
+    /// Contains the last recoverable load error, if settings had to fall back
+    /// to the default profile. Save and import errors are still thrown to callers.
+    /// </summary>
+    public string? LastLoadErrorMessage { get; private set; }
+
     public List<DeadzoneProfile> Load()
     {
         try
         {
             if (!File.Exists(FilePath))
             {
+                LastLoadErrorMessage = null;
                 return [DeadzoneProfile.CreateDefault()];
             }
 
             var bytes = ReadBoundedFile(FilePath);
             using var document = JsonDocument.Parse(bytes);
             var profiles = ReadProfilesDocument(document.RootElement);
+            LastLoadErrorMessage = null;
             return NormalizeProfiles(profiles);
         }
         catch (Exception ex) when (IsRecoverableStorageException(ex))
         {
-            // Loading settings must not prevent the application from starting.
+            // Loading settings must not prevent the application from starting,
+            // but the UI can report why the fallback profile was selected.
+            LastLoadErrorMessage = ex.Message;
             return [DeadzoneProfile.CreateDefault()];
         }
     }
