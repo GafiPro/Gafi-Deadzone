@@ -1,3 +1,4 @@
+using System.IO;
 using GafiDeadzone.Core;
 using HidSharp;
 
