@@ -57,6 +57,10 @@ public partial class MainWindow : Window
         _hidService.StateChanged += HidService_StateChanged;
 
         AddLog("Gafi Deadzone iniciado. Modo de pré-visualização ativo.");
+        if (!string.IsNullOrWhiteSpace(_profileStore.LastLoadErrorMessage))
+        {
+            AddLog($"Não foi possível carregar os perfis guardados. Foi carregado o perfil predefinido: {_profileStore.LastLoadErrorMessage}");
+        }
         AddLog("A saída para comando virtual ainda não está configurada.");
     }
 
