@@ -8,20 +8,11 @@ using GafiDeadzone.Core;
 
 namespace GafiDeadzone.App.Services;
 
-public interface IVirtualGamepadBackend : IAsyncDisposable
-{
-    event Action<string>? StatusChanged;
-    bool IsRunning { get; }
-    void UpdateState(XInputGamepadState state);
-    Task StartAsync(string? serverExecutablePath, CancellationToken cancellationToken = default);
-    Task StopAsync();
-}
-
 /// <summary>
 /// Creates one local Xbox 360/XInput device through the VIIPER TCP client.
 /// The physical DualSense is never hidden or modified.
 /// </summary>
-public sealed class ViiperVirtualGamepadBackend : IVirtualGamepadBackend, IAsyncDisposable
+public sealed class ViiperVirtualGamepadBackend : IVirtualGamepadBackend
 {
     private const string ServerHost = "127.0.0.1";
     private const int ApiPort = 3242;
