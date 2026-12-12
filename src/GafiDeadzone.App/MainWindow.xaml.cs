@@ -829,7 +829,7 @@ public partial class MainWindow : Window
     {
         UpdateProfileFromControls();
         var safeFileName = string.Concat(CurrentProfile.Name.Select(character =>
-            System.IO.IOPath.GetInvalidFileNameChars().Contains(character) ? '-' : character));
+            System.IO.Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
 
         var dialog = new SaveFileDialog
         {
