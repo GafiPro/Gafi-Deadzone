@@ -1,0 +1,445 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Microsoft.Win32;
+using GafiDeadzone.App.Services;
+using GafiDeadzone.Core;
+
+namespace GafiDeadzone.App;
+
+public partial class MainWindow : Window
+{
+    private readonly DualSenseHidService _hidService = new();
+    private readonly ProfileStore _profileStore = new();
+    private readonly ObservableCollection<DeadzoneProfile> _profiles = [];
+    private readonly ObservableCollection<string> _logs = [];
+    private DeadzoneProfile _currentProfile = DeadzoneProfile.CreateDefault();
+    private CancellationTokenSource? _readCancellation;
+    private Task? _readerTask;
+    private bool _updatingControls;
+    private long _lastUiUpdate;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        DataContext = this;
+
+        foreach (var profile in _profileStore.Load()) _profiles.Add(profile);
+        if (_profiles.Count == 0) _profiles.Add(DeadzoneProfile.CreateDefault());
+
+        _currentProfile = _profiles[0];
+        ProfileComboBox.ItemsSource = _profiles;
+        ProfileComboBox.SelectedItem = _currentProfile;
+        LogsListBox.ItemsSource = _logs;
+
+        UpdateSettingsControls();
+        _hidService.StatusChanged += HidService_StatusChanged;
+        _hidService.StateChanged += HidService_StateChanged;
+
+        AddLog("Gafi Deadzone iniciado. Modo de pré-visualização ativo.");
+        AddLog("A saída para comando virtual ainda não está configurada.");
+    }
+
+    public ObservableCollection<string> Logs => _logs;
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        RefreshStickPreview();
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        _readCancellation?.Cancel();
+    }
+
+    private void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_readerTask is { IsCompleted: false }) return;
+
+        _readCancellation?.Dispose();
+        _readCancellation = new CancellationTokenSource();
+        _readerTask = _hidService.RunAsync(_readCancellation.Token);
+
+        StartButton.IsEnabled = false;
+        StopButton.IsEnabled = true;
+        DashboardProcessingStatusText.Text = "A ler inputs";
+        FooterStatusText.Text = "Pré-visualização ativa · Sem saída virtual";
+        AddLog("Leitura USB HID iniciada.");
+    }
+
+    private void StopButton_Click(object sender, RoutedEventArgs e)
+    {
+        _readCancellation?.Cancel();
+        StopButton.IsEnabled = false;
+        StartButton.IsEnabled = true;
+        DashboardProcessingStatusText.Text = "Parado";
+        FooterStatusText.Text = "Leitura parada · DualSense não ocultado";
+        AddLog("Pedido de paragem enviado.");
+    }
+
+    private void HidService_StatusChanged(string status)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            ControllerStatusText.Text = status;
+            DashboardControllerStatusText.Text = status;
+            FooterStatusText.Text = status;
+            AddLog(status);
+
+            if (status.Contains("parada", StringComparison.OrdinalIgnoreCase))
+            {
+                StartButton.IsEnabled = true;
+                StopButton.IsEnabled = false;
+                DashboardProcessingStatusText.Text = "Parado";
+            }
+        }));
+    }
+
+    private void HidService_StateChanged(GamepadState state)
+    {
+        var profile = _currentProfile;
+        var left = StickProcessor.Process(state.LeftStick, profile.LeftStick);
+        var right = StickProcessor.Process(state.RightStick, profile.RightStick);
+
+        var now = Stopwatch.GetTimestamp();
+        if (now - _lastUiUpdate < Stopwatch.Frequency / 30) return;
+        _lastUiUpdate = now;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            DrawStick(LeftStickCanvas, state.LeftStick, left, profile.LeftStick);
+            DrawStick(RightStickCanvas, state.RightStick, right, profile.RightStick);
+            LeftStickValuesText.Text = $"X {state.LeftStick.X:+0.000;-0.000;0.000}  Y {state.LeftStick.Y:+0.000;-0.000;0.000}  →  {left.X:+0.000;-0.000;0.000}, {left.Y:+0.000;-0.000;0.000}";
+            RightStickValuesText.Text = $"X {state.RightStick.X:+0.000;-0.000;0.000}  Y {state.RightStick.Y:+0.000;-0.000;0.000}  →  {right.X:+0.000;-0.000;0.000}, {right.Y:+0.000;-0.000;0.000}";
+            LastInputText.Text = $"L2 {state.LeftTrigger:P0}  R2 {state.RightTrigger:P0}  ·  {state.Buttons}  ·  D-pad: {state.DPad}";
+        }), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private void DrawStick(Canvas canvas, StickVector original, StickVector processed, StickSettings settings)
+    {
+        canvas.Children.Clear();
+
+        const double size = 178;
+        const double center = size / 2;
+        const double radius = 72;
+
+        var outer = new Ellipse
+        {
+            Width = radius * 2,
+            Height = radius * 2,
+            Stroke = new SolidColorBrush(Color.FromRgb(74, 91, 116)),
+            StrokeThickness = 1.4,
+            Fill = new SolidColorBrush(Color.FromRgb(19, 28, 41))
+        };
+        Canvas.SetLeft(outer, center - radius);
+        Canvas.SetTop(outer, center - radius);
+        canvas.Children.Add(outer);
+
+        var zoneRadius = Math.Clamp(settings.Deadzone, 0f, 0.5f) * radius;
+        Shape zone = settings.Mode == DeadzoneMode.Square
+            ? new Rectangle
+            {
+                Width = zoneRadius * 2,
+                Height = zoneRadius * 2,
+                Stroke = new SolidColorBrush(Color.FromArgb(170, 242, 182, 109)),
+                Fill = new SolidColorBrush(Color.FromArgb(28, 242, 182, 109)),
+                StrokeThickness = 1
+            }
+            : new Ellipse
+            {
+                Width = zoneRadius * 2,
+                Height = zoneRadius * 2,
+                Stroke = new SolidColorBrush(Color.FromArgb(170, 242, 182, 109)),
+                Fill = new SolidColorBrush(Color.FromArgb(28, 242, 182, 109)),
+                StrokeThickness = 1
+            };
+        Canvas.SetLeft(zone, center - zoneRadius);
+        Canvas.SetTop(zone, center - zoneRadius);
+        canvas.Children.Add(zone);
+
+        canvas.Children.Add(new Line
+        {
+            X1 = center - radius, X2 = center + radius, Y1 = center, Y2 = center,
+            Stroke = new SolidColorBrush(Color.FromRgb(50, 64, 83)), StrokeThickness = 1
+        });
+        canvas.Children.Add(new Line
+        {
+            X1 = center, X2 = center, Y1 = center - radius, Y2 = center + radius,
+            Stroke = new SolidColorBrush(Color.FromRgb(50, 64, 83)), StrokeThickness = 1
+        });
+
+        canvas.Children.Add(CreatePoint(original, center, radius, Color.FromRgb(75, 182, 242), 11));
+        canvas.Children.Add(CreatePoint(processed, center, radius, Color.FromRgb(155, 140, 255), 8));
+    }
+
+    private static Ellipse CreatePoint(StickVector point, double center, double radius, Color color, double diameter)
+    {
+        var marker = new Ellipse
+        {
+            Width = diameter,
+            Height = diameter,
+            Fill = new SolidColorBrush(color),
+            Stroke = new SolidColorBrush(Color.FromRgb(9, 14, 22)),
+            StrokeThickness = 1.2
+        };
+
+        Canvas.SetLeft(marker, center + Math.Clamp(point.X, -1f, 1f) * radius - diameter / 2);
+        Canvas.SetTop(marker, center - Math.Clamp(point.Y, -1f, 1f) * radius - diameter / 2);
+        return marker;
+    }
+
+    private void Settings_Changed(object sender, RoutedEventArgs e) => UpdateProfileFromControls();
+    private void Settings_Changed(object sender, SelectionChangedEventArgs e) => UpdateProfileFromControls();
+    private void Settings_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateProfileFromControls();
+
+    private void UpdateProfileFromControls()
+    {
+        if (_updatingControls ||
+            LeftModeComboBox is null ||
+            RightModeComboBox is null ||
+            LeftDeadzoneSlider is null ||
+            RightDeadzoneSlider is null)
+        {
+            return;
+        }
+
+        _currentProfile = _currentProfile with
+        {
+            LeftStick = new StickSettings
+            {
+                Enabled = LeftEnabledCheckBox.IsChecked == true,
+                Mode = ReadMode(LeftModeComboBox),
+                Deadzone = (float)(LeftDeadzoneSlider.Value / 100d)
+            },
+            RightStick = new StickSettings
+            {
+                Enabled = RightEnabledCheckBox.IsChecked == true,
+                Mode = ReadMode(RightModeComboBox),
+                Deadzone = (float)(RightDeadzoneSlider.Value / 100d)
+            }
+        };
+
+        LeftDeadzoneValueText.Text = $"{LeftDeadzoneSlider.Value:0}%";
+        RightDeadzoneValueText.Text = $"{RightDeadzoneSlider.Value:0}%";
+    }
+
+    private static DeadzoneMode ReadMode(ComboBox comboBox)
+    {
+        if (comboBox.SelectedItem is ComboBoxItem item &&
+            Enum.TryParse<DeadzoneMode>(item.Tag?.ToString(), out var mode))
+        {
+            return mode;
+        }
+
+        return DeadzoneMode.Square;
+    }
+
+    private static void SelectMode(ComboBox comboBox, DeadzoneMode mode)
+    {
+        foreach (var item in comboBox.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag?.ToString(), mode.ToString(), StringComparison.Ordinal))
+            {
+                comboBox.SelectedItem = item;
+                return;
+            }
+        }
+    }
+
+    private void UpdateSettingsControls()
+    {
+        _updatingControls = true;
+        LeftEnabledCheckBox.IsChecked = _currentProfile.LeftStick.Enabled;
+        RightEnabledCheckBox.IsChecked = _currentProfile.RightStick.Enabled;
+        SelectMode(LeftModeComboBox, _currentProfile.LeftStick.Mode);
+        SelectMode(RightModeComboBox, _currentProfile.RightStick.Mode);
+        LeftDeadzoneSlider.Value = _currentProfile.LeftStick.Deadzone * 100f;
+        RightDeadzoneSlider.Value = _currentProfile.RightStick.Deadzone * 100f;
+        LeftDeadzoneValueText.Text = $"{LeftDeadzoneSlider.Value:0}%";
+        RightDeadzoneValueText.Text = $"{RightDeadzoneSlider.Value:0}%";
+        ProfileNameTextBox.Text = _currentProfile.Name;
+        _updatingControls = false;
+    }
+
+    private void ResetSettings_Click(object sender, RoutedEventArgs e)
+    {
+        _currentProfile = DeadzoneProfile.CreateDefault() with { Name = _currentProfile.Name };
+        UpdateSettingsControls();
+        RefreshStickPreview();
+        AddLog("Definições dos analógicos repostas.");
+    }
+
+    private void RefreshStickPreview()
+    {
+        DrawStick(LeftStickCanvas, StickVector.Zero, StickVector.Zero, _currentProfile.LeftStick);
+        DrawStick(RightStickCanvas, StickVector.Zero, StickVector.Zero, _currentProfile.RightStick);
+    }
+
+    private void SaveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateProfileFromControls();
+        var requestedName = ProfileNameTextBox.Text.Trim();
+        var name = string.IsNullOrWhiteSpace(requestedName) ? _currentProfile.Name : requestedName;
+        var saved = _currentProfile with { Name = name };
+
+        var index = _profiles.ToList().FindIndex(profile =>
+            string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        if (index >= 0) _profiles[index] = saved;
+        else _profiles.Add(saved);
+
+        _currentProfile = saved;
+        try
+        {
+            _profileStore.Save(_profiles);
+            ProfileComboBox.SelectedItem = _profiles.FirstOrDefault(profile =>
+                string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase));
+            ProfileNameTextBox.Text = name;
+            AddLog($"Perfil '{name}' guardado.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível guardar o perfil: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void NewProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var name = $"Custom {_profiles.Count + 1}";
+        var profile = _currentProfile with { Name = name };
+        _profiles.Add(profile);
+        _currentProfile = profile;
+        ProfileComboBox.SelectedItem = profile;
+        UpdateSettingsControls();
+        _profileStore.Save(_profiles);
+        AddLog($"Novo perfil '{name}' criado.");
+    }
+
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profiles.Count <= 1)
+        {
+            MessageBox.Show(this, "É necessário manter pelo menos um perfil.", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (ProfileComboBox.SelectedItem is not DeadzoneProfile selected) return;
+
+        _profiles.Remove(selected);
+        _currentProfile = _profiles[0];
+        ProfileComboBox.SelectedItem = _currentProfile;
+        UpdateSettingsControls();
+        _profileStore.Save(_profiles);
+        AddLog($"Perfil '{selected.Name}' eliminado.");
+    }
+
+    private void ProfileComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingControls || ProfileComboBox.SelectedItem is not DeadzoneProfile selected) return;
+        _currentProfile = selected;
+        UpdateSettingsControls();
+        RefreshStickPreview();
+        AddLog($"Perfil '{selected.Name}' selecionado.");
+    }
+
+    private void ImportProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Importar perfil Gafi Deadzone",
+            Filter = "Gafi Deadzone profile (*.json)|*.json|All files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var imported = _profileStore.Import(dialog.FileName);
+            _profiles.Add(imported);
+            _currentProfile = imported;
+            ProfileComboBox.SelectedItem = imported;
+            UpdateSettingsControls();
+            _profileStore.Save(_profiles);
+            AddLog($"Perfil '{imported.Name}' importado.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível importar o perfil: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportProfile_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateProfileFromControls();
+        var safeFileName = string.Concat(_currentProfile.Name.Select(character =>
+            Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Exportar perfil Gafi Deadzone",
+            Filter = "Gafi Deadzone profile (*.json)|*.json",
+            FileName = $"{safeFileName}.json",
+            DefaultExt = ".json",
+            AddExtension = true
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            _profileStore.Export(_currentProfile, dialog.FileName);
+            AddLog("Perfil exportado.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível exportar o perfil: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void AddLog(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => AddLog(message)));
+            return;
+        }
+
+        _logs.Insert(0, $"[{DateTime.Now:HH:mm:ss.fff}] {message}");
+        while (_logs.Count > 500) _logs.RemoveAt(_logs.Count - 1);
+    }
+
+    private void CopyLogs_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine, _logs.Reverse()));
+            FooterStatusText.Text = "Logs copiados.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível copiar o log: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ClearLogs_Click(object sender, RoutedEventArgs e) => _logs.Clear();
+
+    private void DashboardNav_Click(object sender, RoutedEventArgs e) => ShowPage("Dashboard", DashboardPage);
+    private void ControllerNav_Click(object sender, RoutedEventArgs e) => ShowPage("Controller", ControllerPage);
+    private void DeadzoneNav_Click(object sender, RoutedEventArgs e) => ShowPage("Deadzone", DeadzonePage);
+    private void ProfilesNav_Click(object sender, RoutedEventArgs e) => ShowPage("Profiles", ProfilesPage);
+    private void LogsNav_Click(object sender, RoutedEventArgs e) => ShowPage("Logs", LogsPage);
+
+    private void ShowPage(string title, UIElement page)
+    {
+        DashboardPage.Visibility = Visibility.Collapsed;
+        ControllerPage.Visibility = Visibility.Collapsed;
+        DeadzonePage.Visibility = Visibility.Collapsed;
+        ProfilesPage.Visibility = Visibility.Collapsed;
+        LogsPage.Visibility = Visibility.Collapsed;
+        page.Visibility = Visibility.Visible;
+        PageTitleText.Text = title;
+    }
+}
