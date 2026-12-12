@@ -1,0 +1,298 @@
+<Window x:Class="GafiDeadzone.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Gafi Deadzone"
+        Width="1220" Height="820" MinWidth="1040" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackground}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="226"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="#101722" BorderBrush="#243143" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="104"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="100"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="22,22,18,14">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="#292653" Margin="0,0,10,0">
+                            <TextBlock Text="G" Foreground="#B8B0FF" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="GAFI" FontSize="17" FontWeight="Bold" Foreground="#F6F7FB"/>
+                            <TextBlock Text="DEADZONE" FontSize="9" FontWeight="SemiBold" Foreground="#8E9BB0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="14,12,14,0">
+                    <TextBlock Text="WORKSPACE" Foreground="#64748B" FontSize="10" FontWeight="Bold" Margin="12,0,0,10"/>
+                    <Button Style="{StaticResource NavButton}" Click="DashboardNav_Click" Background="#28264F" Foreground="#C5C0FF">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="◈" Width="27" FontSize="16"/><TextBlock Text="Dashboard"/></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButton}" Click="ControllerNav_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="◎" Width="27" FontSize="16"/><TextBlock Text="Controller"/></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButton}" Click="DeadzoneNav_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="▦" Width="27" FontSize="16"/><TextBlock Text="Deadzone"/></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButton}" Click="ProfilesNav_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="▤" Width="27" FontSize="16"/><TextBlock Text="Profiles"/></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButton}" Click="LogsNav_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="≡" Width="27" FontSize="16"/><TextBlock Text="Logs"/></StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <Border Grid.Row="2" BorderBrush="#243143" BorderThickness="0,1,0,0" Padding="20,16">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="GAFI PROJECTS" Foreground="#64748B" FontSize="9" FontWeight="Bold"/>
+                        <TextBlock Text="Gafi Deadzone" Foreground="#D8DEEA" FontSize="12" Margin="0,6,0,2"/>
+                        <TextBlock Text="v0.1.0 · Preview milestone" Foreground="#7C8BA0" FontSize="10"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="76"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="30"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" BorderBrush="#202C3B" BorderThickness="0,0,0,1" Background="#0E141E">
+                <Grid Margin="28,0,30,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PageTitleText" Text="Dashboard" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="DualSense input processing" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <Border Grid.Column="1" Background="#302719" BorderBrush="#5E492A" BorderThickness="1" CornerRadius="12" Padding="12,6" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Fill="#F2B66D" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="PREVIEW ONLY" Foreground="#F4C889" FontSize="10" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="28,24,30,28">
+                    <Grid x:Name="DashboardPage">
+                        <StackPanel>
+                            <TextBlock Text="Bem-vindo ao Gafi Deadzone" FontSize="23" FontWeight="SemiBold"/>
+                            <TextBlock Text="Lê o DualSense, transforma os analógicos e acompanha o resultado em tempo real." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,20"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="COMANDO FÍSICO" Style="{StaticResource MutedText}"/>
+                                        <TextBlock x:Name="DashboardControllerStatusText" Text="Não ligado" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,4"/>
+                                        <TextBlock Text="Sony DualSense · USB HID" Style="{StaticResource MutedText}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="PROCESSAMENTO" Style="{StaticResource MutedText}"/>
+                                        <TextBlock x:Name="DashboardProcessingStatusText" Text="Parado" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,4"/>
+                                        <TextBlock Text="Pré-visualização local" Style="{StaticResource MutedText}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="COMANDO VIRTUAL" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Text="Não configurado" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,4"/>
+                                        <TextBlock Text="Saída para jogos desativada" Style="{StaticResource MutedText}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Input monitor" Style="{StaticResource SectionTitle}"/>
+                                        <TextBlock Text="A leitura e a transformação são apresentadas aqui. Esta versão ainda não envia um comando virtual aos jogos." Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,7,18,0"/>
+                                        <TextBlock x:Name="LastInputText" Text="À espera de input…" Foreground="#C5CDE0" FontFamily="Consolas" FontSize="11" Margin="0,13,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                        <Button x:Name="StartButton" Content="Iniciar leitura" Style="{StaticResource PrimaryButton}" Click="StartButton_Click" Margin="0,0,9,0"/>
+                                        <Button x:Name="StopButton" Content="Parar" Style="{StaticResource SecondaryButton}" Click="StopButton_Click" IsEnabled="False"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Grid Margin="0,18,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}" Margin="0,0,9,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ANALÓGICO ESQUERDO" Style="{StaticResource SectionTitle}"/>
+                                        <TextBlock Text="Original e processado" Style="{StaticResource MutedText}" Margin="0,4,0,14"/>
+                                        <Canvas x:Name="LeftStickCanvas" Width="190" Height="190" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="LeftStickValuesText" Text="X 0.000   Y 0.000" Foreground="#C7D1E2" FontFamily="Consolas" FontSize="11" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="9,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ANALÓGICO DIREITO" Style="{StaticResource SectionTitle}"/>
+                                        <TextBlock Text="Original e processado" Style="{StaticResource MutedText}" Margin="0,4,0,14"/>
+                                        <Canvas x:Name="RightStickCanvas" Width="190" Height="190" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="RightStickValuesText" Text="X 0.000   Y 0.000" Foreground="#C7D1E2" FontFamily="Consolas" FontSize="11" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,15,0,0">
+                                <Ellipse Width="8" Height="8" Fill="#4BB6F2" Margin="0,0,6,0"/>
+                                <TextBlock Text="Original" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,18,0"/>
+                                <Ellipse Width="8" Height="8" Fill="#9B8CFF" Margin="0,0,6,0"/>
+                                <TextBlock Text="Processado" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="ControllerPage" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Controller" FontSize="23" FontWeight="SemiBold"/>
+                            <TextBlock Text="Estado da ligação e informações HID do comando." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,20"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Dispositivo selecionado" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock x:Name="ControllerStatusText" Text="À espera de um DualSense por USB" FontSize="15" Margin="0,12,0,4"/>
+                                    <TextBlock Text="Sony Interactive Entertainment · VID 054C · PID 0CE6 (DualSense) / 0DF2 (DualSense Edge)" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Compatibilidade atual" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="USB: leitura HID em desenvolvimento. Bluetooth: ainda não suportado." Foreground="{StaticResource TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="O parser utiliza o relatório USB 0x01 de 64 bytes. Os dados recebidos são tratados localmente." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Segurança do dispositivo" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="O Gafi Deadzone não instala drivers, não altera as definições do Windows e não oculta o DualSense. Não atives o HidHide nesta fase: sem saída virtual validada, isso pode deixar os jogos sem comando." Foreground="#D7C39E" Margin="0,9,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="DeadzonePage" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Deadzone settings" FontSize="23" FontWeight="SemiBold"/>
+                            <TextBlock Text="Configura cada analógico de forma independente. As alterações atualizam a pré-visualização imediatamente." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,20" TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}" Margin="0,0,9,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ANALÓGICO ESQUERDO" Style="{StaticResource SectionTitle}"/>
+                                        <CheckBox x:Name="LeftEnabledCheckBox" Content="Ativar processamento" IsChecked="True" Foreground="#DCE4F2" Margin="0,16,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed"/>
+                                        <TextBlock Text="Modo" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,6"/>
+                                        <ComboBox x:Name="LeftModeComboBox" SelectionChanged="Settings_Changed" SelectedIndex="1" Padding="8" Background="#202B3A" Foreground="#F3F6FC" BorderBrush="#344256">
+                                            <ComboBoxItem Content="Circular Deadzone" Tag="Circular"/>
+                                            <ComboBoxItem Content="Square Deadzone" Tag="Square"/>
+                                            <ComboBoxItem Content="Circle → Square shaping" Tag="CircleToSquare"/>
+                                        </ComboBox>
+                                        <Grid Margin="0,19,0,8">
+                                            <TextBlock Text="Deadzone" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                            <TextBlock x:Name="LeftDeadzoneValueText" Text="8%" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                                        </Grid>
+                                        <Slider x:Name="LeftDeadzoneSlider" Minimum="0" Maximum="50" Value="8" TickFrequency="1" IsSnapToTickEnabled="False" ValueChanged="Settings_Changed"/>
+                                        <TextBlock Text="0% — 50%" Foreground="#718198" FontSize="10" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="9,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ANALÓGICO DIREITO" Style="{StaticResource SectionTitle}"/>
+                                        <CheckBox x:Name="RightEnabledCheckBox" Content="Ativar processamento" IsChecked="True" Foreground="#DCE4F2" Margin="0,16,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed"/>
+                                        <TextBlock Text="Modo" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,6"/>
+                                        <ComboBox x:Name="RightModeComboBox" SelectionChanged="Settings_Changed" SelectedIndex="1" Padding="8" Background="#202B3A" Foreground="#F3F6FC" BorderBrush="#344256">
+                                            <ComboBoxItem Content="Circular Deadzone" Tag="Circular"/>
+                                            <ComboBoxItem Content="Square Deadzone" Tag="Square"/>
+                                            <ComboBoxItem Content="Circle → Square shaping" Tag="CircleToSquare"/>
+                                        </ComboBox>
+                                        <Grid Margin="0,19,0,8">
+                                            <TextBlock Text="Deadzone" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                            <TextBlock x:Name="RightDeadzoneValueText" Text="8%" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                                        </Grid>
+                                        <Slider x:Name="RightDeadzoneSlider" Minimum="0" Maximum="50" Value="8" TickFrequency="1" IsSnapToTickEnabled="False" ValueChanged="Settings_Changed"/>
+                                        <TextBlock Text="0% — 50%" Foreground="#718198" FontSize="10" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                                <Button Content="Repor predefinições" Style="{StaticResource SecondaryButton}" Click="ResetSettings_Click"/>
+                                <Button Content="Guardar perfil" Style="{StaticResource PrimaryButton}" Click="SaveProfile_Click" Margin="9,0,0,0"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="O que significa cada modo?" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="Circular: remove uma região radial e remapeia o restante raio. Square: aplica um limiar independente em X e Y, criando uma região morta quadrada. Circle → Square: aplica uma deadzone circular e transforma a resposta circular para uma fronteira quadrada." Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="ProfilesPage" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Profiles" FontSize="23" FontWeight="SemiBold"/>
+                            <TextBlock Text="Guarda definições localmente e importa/exporta perfis em JSON." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,20"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Perfil ativo" Style="{StaticResource SectionTitle}"/>
+                                    <ComboBox x:Name="ProfileComboBox" DisplayMemberPath="Name" SelectionChanged="ProfileComboBox_SelectionChanged" Padding="8" Margin="0,13,0,0" Background="#202B3A" Foreground="#F3F6FC" BorderBrush="#344256"/>
+                                    <TextBlock Text="Nome do perfil" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,17,0,6"/>
+                                    <TextBox x:Name="ProfileNameTextBox" Padding="9" Background="#202B3A" Foreground="#F3F6FC" BorderBrush="#344256"/>
+                                    <WrapPanel Margin="0,16,0,0">
+                                        <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="SaveProfile_Click" Margin="0,0,8,8"/>
+                                        <Button Content="Novo perfil" Style="{StaticResource SecondaryButton}" Click="NewProfile_Click" Margin="0,0,8,8"/>
+                                        <Button Content="Eliminar" Style="{StaticResource SecondaryButton}" Click="DeleteProfile_Click" Margin="0,0,8,8"/>
+                                        <Button Content="Importar JSON" Style="{StaticResource SecondaryButton}" Click="ImportProfile_Click" Margin="0,0,8,8"/>
+                                        <Button Content="Exportar JSON" Style="{StaticResource SecondaryButton}" Click="ExportProfile_Click" Margin="0,0,8,8"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Os perfis são guardados em %AppData%\GafiDeadzone\profiles.json." Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,14,0,0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="LogsPage" Visibility="Collapsed">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Grid Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Diagnostics" FontSize="23" FontWeight="SemiBold"/>
+                                <TextBlock Text="Eventos de ligação, input e processamento." Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                <Button Content="Copiar log" Style="{StaticResource SecondaryButton}" Click="CopyLogs_Click" Margin="0,0,8,0"/>
+                                <Button Content="Limpar" Style="{StaticResource SecondaryButton}" Click="ClearLogs_Click"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10">
+                            <ListBox x:Name="LogsListBox" Background="Transparent" BorderThickness="0" Foreground="#C9D3E2" FontFamily="Consolas" FontSize="11" ItemsSource="{Binding Logs}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="#0E141E" BorderBrush="#202C3B" BorderThickness="0,1,0,0">
+                <Grid Margin="28,0,30,0">
+                    <TextBlock x:Name="FooterStatusText" Text="Pronto · Nenhuma alteração ao sistema" Foreground="#718198" FontSize="10" VerticalAlignment="Center"/>
+                    <TextBlock Text="GAFI DEADZONE" Foreground="#59677A" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
