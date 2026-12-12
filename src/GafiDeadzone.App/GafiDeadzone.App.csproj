@@ -17,5 +17,6 @@
   <ItemGroup>
     <ProjectReference Include="..\GafiDeadzone.Core\GafiDeadzone.Core.csproj" />
     <PackageReference Include="HidSharp" Version="2.6.4" />
+    <PackageReference Include="Viiper.Client" Version="0.9.0" />
   </ItemGroup>
 </Project>
