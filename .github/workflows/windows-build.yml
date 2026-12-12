@@ -2,7 +2,9 @@ name: Windows build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - quality/audit-overhaul
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,24 +12,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Test and publish Windows x64
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Restore
+
+      - name: Restore solution
         run: dotnet restore GafiDeadzone.sln
-      - name: Test
-        run: dotnet test GafiDeadzone.sln --configuration Release --no-restore
+
+      - name: Build Release
+        run: dotnet build GafiDeadzone.sln --configuration Release --no-restore
+
+      - name: Run automated tests
+        run: dotnet test GafiDeadzone.sln --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
+
+      - name: Restore Windows x64 runtime
+        run: dotnet restore src/GafiDeadzone.App/GafiDeadzone.App.csproj --runtime win-x64
+
       - name: Publish portable Windows x64 app
-        run: dotnet publish src/GafiDeadzone.App/GafiDeadzone.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true --output artifacts/GafiDeadzone-win-x64
+        run: dotnet publish src/GafiDeadzone.App/GafiDeadzone.App.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true --output artifacts/GafiDeadzone-win-x64
+
       - name: Upload Windows build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GafiDeadzone-win-x64
           path: artifacts/GafiDeadzone-win-x64/
