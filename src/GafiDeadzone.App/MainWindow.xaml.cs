@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,6 +14,7 @@ namespace GafiDeadzone.App;
 public partial class MainWindow : Window
 {
     private readonly DualSenseHidService _hidService = new();
+    private readonly IVirtualGamepadBackend _virtualBackend = new ViiperVirtualGamepadBackend();
     private readonly ProfileStore _profileStore = new();
     private readonly ObservableCollection<DeadzoneProfile> _profiles = [];
     private readonly ObservableCollection<ControllerDeviceInfo> _controllerDevices = [];
@@ -27,6 +29,7 @@ public partial class MainWindow : Window
     private readonly object _stateSync = new();
     private GamepadState _latestState = GamepadState.Neutral;
     private volatile bool _processingEnabled = true;
+    private string? _viiperExecutablePath;
 
     private DeadzoneProfile CurrentProfile
     {
@@ -38,6 +41,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = this;
+        _viiperExecutablePath = LoadViiperExecutablePath();
 
         foreach (var profile in _profileStore.Load())
         {
@@ -59,13 +63,13 @@ public partial class MainWindow : Window
         UpdateProcessingToggleVisuals();
         _hidService.StatusChanged += HidService_StatusChanged;
         _hidService.StateChanged += HidService_StateChanged;
+        _virtualBackend.StatusChanged += VirtualBackend_StatusChanged;
 
-        AddLog("Gafi Deadzone iniciado. Modo de pré-visualização ativo.");
+        AddLog("Gafi Deadzone iniciado. Leitura USB e saída virtual XInput disponíveis.");
         if (!string.IsNullOrWhiteSpace(_profileStore.LastLoadErrorMessage))
         {
             AddLog($"Não foi possível carregar os perfis guardados. Foi carregado o perfil predefinido: {_profileStore.LastLoadErrorMessage}");
         }
-        AddLog("A saída para comando virtual ainda não está configurada.");
     }
 
     public ObservableCollection<string> Logs => _logs;
@@ -85,18 +89,36 @@ public partial class MainWindow : Window
 
         e.Cancel = true;
         await StopReaderAsync(updateUi: false);
+        await _virtualBackend.DisposeAsync();
         _allowClose = true;
         Close();
     }
 
     private async void StartButton_Click(object sender, RoutedEventArgs e)
     {
+        await StartReaderAsync(requireController: false);
+    }
+
+    private async Task<bool> StartReaderAsync(bool requireController)
+    {
         if (_readerTask is { IsCompleted: false })
         {
-            return;
+            return true;
         }
 
         await RefreshAvailableControllersAsync();
+
+        if (requireController && _controllerDevices.Count == 0)
+        {
+            ShowPage("Controller", ControllerPage, ControllerNavButton);
+            MessageBox.Show(
+                this,
+                "Liga o DualSense ao PC por USB e atualiza a lista de comandos antes de ativar a saída virtual.",
+                "Gafi Deadzone",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return false;
+        }
 
         if (_controllerDevices.Count > 1 && ControllerDeviceComboBox.SelectedItem is not ControllerDeviceInfo)
         {
@@ -107,7 +129,7 @@ public partial class MainWindow : Window
                 "Gafi Deadzone",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
-            return;
+            return false;
         }
 
         if (ControllerDeviceComboBox.SelectedItem is ControllerDeviceInfo selectedDevice)
@@ -122,8 +144,11 @@ public partial class MainWindow : Window
         StartButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         DashboardProcessingStatusText.Text = "A ler inputs";
-        FooterStatusText.Text = "Pré-visualização ativa · Sem saída virtual";
+        FooterStatusText.Text = _virtualBackend.IsRunning
+            ? "Leitura USB ativa · Saída virtual XInput ativa"
+            : "Pré-visualização ativa · Saída virtual desligada";
         AddLog("Leitura USB HID iniciada.");
+        return true;
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
@@ -160,7 +185,9 @@ public partial class MainWindow : Window
             StartButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             DashboardProcessingStatusText.Text = "Parado";
-            FooterStatusText.Text = "Leitura parada · DualSense não ocultado";
+            FooterStatusText.Text = _virtualBackend.IsRunning
+                ? "Leitura parada · Comando virtual a receber estado neutro"
+                : "Leitura parada · DualSense não ocultado";
             AddLog("Leitura USB HID parada.");
         }
     }
@@ -270,6 +297,142 @@ public partial class MainWindow : Window
         RenderStickState(state);
     }
 
+    private void VirtualBackend_StatusChanged(string status)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            VirtualControllerStatusText.Text = status;
+            DashboardVirtualStatusText.Text = _virtualBackend.IsRunning ? "Ligado · VIIPER" : "Desligado";
+            UpdateProcessingToggleVisuals();
+            FooterStatusText.Text = status;
+            AddLog(status);
+        }));
+    }
+
+    private async void StartVirtualButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_virtualBackend.IsRunning)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!await StartReaderAsync(requireController: true))
+            {
+                return;
+            }
+
+            StartVirtualButton.IsEnabled = false;
+            VirtualControllerStatusText.Text = "A iniciar VIIPER e a criar o comando XInput…";
+            await _virtualBackend.StartAsync(_viiperExecutablePath);
+            UpdateProcessingToggleVisuals();
+            DashboardVirtualStatusText.Text = "Ligado · VIIPER";
+            FooterStatusText.Text = "DualSense USB → deadzone → comando virtual XInput";
+        }
+        catch (Exception ex)
+        {
+            StartVirtualButton.IsEnabled = true;
+            VirtualControllerStatusText.Text = $"Falha ao iniciar: {ex.Message}";
+            DashboardVirtualStatusText.Text = "Não disponível";
+            AddLog($"Falha ao iniciar a saída virtual: {ex.GetType().Name}: {ex.Message}");
+            MessageBox.Show(
+                this,
+                $"Não foi possível iniciar o comando virtual.\n\n{ex.Message}\n\nConfirma que o VIIPER e o usbip-win2 0.9.8.1 x64 estão instalados.",
+                "Gafi Deadzone — saída virtual",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private async void StopVirtualButton_Click(object sender, RoutedEventArgs e)
+    {
+        await _virtualBackend.StopAsync();
+        UpdateProcessingToggleVisuals();
+        FooterStatusText.Text = _readerTask is { IsCompleted: false }
+            ? "Pré-visualização USB ativa · Saída virtual desligada"
+            : "Saída virtual desligada · DualSense físico não ocultado";
+    }
+
+    private void LocateViiper_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Localizar o executável VIIPER",
+            Filter = "VIIPER executable (viiper.exe)|viiper.exe|Executáveis (*.exe)|*.exe",
+            FileName = "viiper.exe",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            _viiperExecutablePath = Path.GetFullPath(dialog.FileName);
+            var settingsDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "GafiDeadzone");
+            Directory.CreateDirectory(settingsDirectory);
+            File.WriteAllText(Path.Combine(settingsDirectory, "viiper-path.txt"), _viiperExecutablePath);
+            VirtualControllerStatusText.Text = "VIIPER localizado. Pronto para iniciar.";
+            AddLog("Caminho do viiper.exe guardado localmente.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível guardar o caminho do VIIPER: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenViiperDocs_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://dualsenseclient.github.io/VIIPER/getting-started/installation/",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Não foi possível abrir o guia de instalação: {ex.Message}", "Gafi Deadzone", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static string? LoadViiperExecutablePath()
+    {
+        var localInstallPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "VIIPER",
+            "viiper.exe");
+
+        var savedPathFile = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "GafiDeadzone",
+            "viiper-path.txt");
+
+        try
+        {
+            if (File.Exists(savedPathFile))
+            {
+                var savedPath = File.ReadAllText(savedPathFile).Trim();
+                if (File.Exists(savedPath))
+                {
+                    return Path.GetFullPath(savedPath);
+                }
+            }
+        }
+        catch
+        {
+            // Use the documented default installation location if the saved path is unreadable.
+        }
+
+        return File.Exists(localInstallPath) ? localInstallPath : null;
+    }
+
     private void RenderLatestStickState()
     {
         GamepadState state;
@@ -290,6 +453,10 @@ public partial class MainWindow : Window
         var right = _processingEnabled
             ? StickProcessor.Process(state.RightStick, profile.RightStick)
             : state.RightStick;
+
+        // Feed the same processed/bypassed stick values to the virtual XInput device.
+        // This runs before the UI render throttle so game input is not limited to 30 Hz.
+        _virtualBackend.UpdateState(XInputGamepadMapper.Map(state, profile, _processingEnabled));
 
         var isNeutral = state == GamepadState.Neutral;
         var now = Stopwatch.GetTimestamp();
@@ -321,9 +488,9 @@ public partial class MainWindow : Window
         AddLog(_processingEnabled
             ? "Processamento ativado na pré-visualização."
             : "Processamento desativado; a pré-visualização mostra o input original.");
-        FooterStatusText.Text = _processingEnabled
-            ? "Deadzone ativa no preview · Sem saída virtual"
-            : "Deadzone desligada no preview · Sem saída virtual";
+        FooterStatusText.Text = _virtualBackend.IsRunning
+            ? (_processingEnabled ? "Deadzone ativa na pré-visualização e no XInput" : "XInput ativo · Input original sem processamento")
+            : (_processingEnabled ? "Deadzone ativa no preview · Saída virtual desligada" : "Deadzone desligada no preview · Input original");
     }
 
     private void UpdateProcessingToggleVisuals()
@@ -339,11 +506,16 @@ public partial class MainWindow : Window
             : Color.FromRgb(55, 65, 81));
 
         ProcessingStatusText.Text = _processingEnabled
-            ? "ATIVA NO PREVIEW"
+            ? (_virtualBackend.IsRunning ? "ATIVA NO COMANDO VIRTUAL" : "ATIVA NO PREVIEW")
             : "DESATIVADA · INPUT ORIGINAL";
         ProcessingStatusText.Foreground = new SolidColorBrush(_processingEnabled
             ? Color.FromRgb(110, 231, 183)
             : Color.FromRgb(156, 163, 175));
+
+        OutputBadgeText.Text = _virtualBackend.IsRunning ? "VIIPER / XINPUT" : "PREVIEW ONLY";
+        DashboardVirtualStatusText.Text = _virtualBackend.IsRunning ? "Ligado · VIIPER" : "Desligado";
+        StartVirtualButton.IsEnabled = !_virtualBackend.IsRunning;
+        StopVirtualButton.IsEnabled = _virtualBackend.IsRunning;
     }
 
     private void DrawStick(Canvas canvas, StickVector original, StickVector processed, StickSettings settings)
