@@ -74,7 +74,7 @@ public sealed class ProfileStore
             throw new InvalidDataException("A profile file must contain a JSON object.");
         }
 
-        if (root.TryGetProperty("schemaVersion", out var schemaVersion))
+        if (TryGetPropertyIgnoreCase(root, "schemaVersion", out var schemaVersion))
         {
             EnsureSupportedSchema(schemaVersion);
 
