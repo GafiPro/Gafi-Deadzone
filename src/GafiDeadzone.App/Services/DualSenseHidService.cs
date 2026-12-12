@@ -117,7 +117,7 @@ public sealed class DualSenseHidService
                 }
                 else
                 {
-                    PublishState(GamepadState.Neutral);
+                    PublishNeutralState();
                     PublishStatus("Foram detetados vários comandos. Seleciona o que pretendes utilizar.");
                     cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
                     continue;
@@ -129,7 +129,7 @@ public sealed class DualSenseHidService
 
             if (selectedDevice is null)
             {
-                PublishState(GamepadState.Neutral);
+                PublishNeutralState();
                 PublishStatus("O comando selecionado não está ligado. A tentar reconectar…");
                 cancellationToken.WaitHandle.WaitOne(DiscoveryIntervalMilliseconds);
                 continue;
