@@ -78,7 +78,7 @@ public sealed class ProfileStore
         {
             EnsureSupportedSchema(schemaVersion);
 
-            if (!root.TryGetProperty("profile", out var profileElement))
+            if (!TryGetPropertyIgnoreCase(root, "profile", out var profileElement))
             {
                 throw new InvalidDataException("The profile document does not contain a profile.");
             }
@@ -119,6 +119,7 @@ public sealed class ProfileStore
         var options = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
             MaxDepth = 16
         };
@@ -135,20 +136,35 @@ public sealed class ProfileStore
         }
 
         if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("schemaVersion", out var schemaVersion))
+            !TryGetPropertyIgnoreCase(root, "schemaVersion", out var schemaVersion))
         {
             throw new InvalidDataException("The profile file has an unsupported format.");
         }
 
         EnsureSupportedSchema(schemaVersion);
 
-        if (!root.TryGetProperty("profiles", out var profilesElement) ||
+        if (!TryGetPropertyIgnoreCase(root, "profiles", out var profilesElement) ||
             profilesElement.ValueKind != JsonValueKind.Array)
         {
             throw new InvalidDataException("The profile document does not contain a profiles array.");
         }
 
         return profilesElement.Deserialize<List<DeadzoneProfile?>>(JsonOptions) ?? [];
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string propertyName, out JsonElement value)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
     }
 
     private static void EnsureSupportedSchema(JsonElement schemaVersion)
@@ -163,10 +179,14 @@ public sealed class ProfileStore
 
     private static List<DeadzoneProfile> NormalizeProfiles(IEnumerable<DeadzoneProfile?> profiles)
     {
+        var sourceProfiles = profiles.Where(profile => profile is not null).ToArray();
+        var reservedNames = sourceProfiles
+            .Select(profile => Normalize(profile!).Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var result = new List<DeadzoneProfile>();
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var candidate in profiles)
+        foreach (var candidate in sourceProfiles)
         {
             if (candidate is null)
             {
@@ -174,7 +194,7 @@ public sealed class ProfileStore
             }
 
             var normalized = Normalize(candidate);
-            var uniqueName = MakeUniqueName(normalized.Name, usedNames);
+            var uniqueName = MakeUniqueName(normalized.Name, usedNames, reservedNames);
             result.Add(normalized with { Name = uniqueName });
             usedNames.Add(uniqueName);
         }
@@ -208,7 +228,7 @@ public sealed class ProfileStore
         };
     }
 
-    private static string MakeUniqueName(string originalName, HashSet<string> usedNames)
+    private static string MakeUniqueName(string originalName, HashSet<string> usedNames, HashSet<string> reservedNames)
     {
         if (!usedNames.Contains(originalName))
         {
@@ -218,7 +238,7 @@ public sealed class ProfileStore
         for (var suffix = 2; suffix < 10_000; suffix++)
         {
             var candidate = $"{originalName} ({suffix})";
-            if (!usedNames.Contains(candidate))
+            if (!usedNames.Contains(candidate) && !reservedNames.Contains(candidate))
             {
                 return candidate;
             }
