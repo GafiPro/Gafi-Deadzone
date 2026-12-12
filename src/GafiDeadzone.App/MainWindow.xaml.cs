@@ -318,6 +318,31 @@ public partial class MainWindow : Window
 
         try
         {
+            await RefreshAvailableControllersAsync();
+            if (_controllerDevices.Count == 0)
+            {
+                ShowPage("Controller", ControllerPage, ControllerNavButton);
+                MessageBox.Show(
+                    this,
+                    "Não foi encontrado um DualSense por USB. Liga o comando e atualiza a lista.",
+                    "Gafi Deadzone",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            if (_controllerDevices.Count > 1 && ControllerDeviceComboBox.SelectedItem is not ControllerDeviceInfo)
+            {
+                ShowPage("Controller", ControllerPage, ControllerNavButton);
+                MessageBox.Show(
+                    this,
+                    "Foram encontrados vários comandos. Seleciona o DualSense que pretendes utilizar.",
+                    "Gafi Deadzone",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
             if (!await StartReaderAsync(requireController: true))
             {
                 return;
