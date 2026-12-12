@@ -37,7 +37,7 @@
 
                 <StackPanel Grid.Row="1" Margin="14,12,14,0">
                     <TextBlock Text="WORKSPACE" Foreground="#64748B" FontSize="10" FontWeight="Bold" Margin="12,0,0,10"/>
-                    <Button Style="{StaticResource NavButton}" Click="DashboardNav_Click" Background="#28264F" Foreground="#C5C0FF">
+                    <Button x:Name="DashboardNav" Style="{StaticResource NavButton}" Click="DashboardNav_Click" Background="#28264F" Foreground="#C5C0FF">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="◈" Width="27" FontSize="16"/><TextBlock Text="Dashboard"/></StackPanel>
                     </Button>
                     <Button x:Name="ControllerNavButton" Style="{StaticResource NavButton}" Click="ControllerNav_Click">
