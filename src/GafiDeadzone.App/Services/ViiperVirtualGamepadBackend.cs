@@ -8,7 +8,7 @@ using GafiDeadzone.Core;
 
 namespace GafiDeadzone.App.Services;
 
-public interface IVirtualGamepadBackend
+public interface IVirtualGamepadBackend : IAsyncDisposable
 {
     event Action<string>? StatusChanged;
     bool IsRunning { get; }
