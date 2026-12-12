@@ -59,7 +59,7 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="GAFI PROJECTS" Foreground="#64748B" FontSize="9" FontWeight="Bold"/>
                         <TextBlock Text="Gafi Deadzone" Foreground="#D8DEEA" FontSize="12" Margin="0,6,0,2"/>
-                        <TextBlock Text="v0.3.0 · Preview" Foreground="#7C8BA0" FontSize="10"/>
+                        <TextBlock Text="v0.4.0 · Preview" Foreground="#7C8BA0" FontSize="10"/>
                     </StackPanel>
                 </Border>
             </Grid>
